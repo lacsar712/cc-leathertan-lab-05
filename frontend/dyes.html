@@ -17,6 +17,13 @@
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
+      <div class="card-head">
+        <h2>染色等候队列 · 配色灯按达标转鼓皮集合展开</h2>
+        <button type="button" id="btn-cr-tint-refresh">刷新配色灯</button>
+      </div>
+      <div id="cr-tint-queue" class="muted">加载染色等候队列…</div>
+    </section>
+    <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
@@ -50,6 +57,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/lt05_cr.js"></script>
   <script src="/static/js/pages/dyes.js"></script>
 </body>
 </html>

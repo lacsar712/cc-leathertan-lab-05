@@ -13,6 +13,7 @@ from seed import seed_data
 from session_util import COOKIE, TOKEN_HDR, current_user, require_login, require_write
 from services.policy import policy_bundle
 from services import GATE_MOD
+from services.crpen_ledger import CrPenError
 
 FRONTEND = Path(os.environ.get("LAB_FRONTEND") or str(Path(__file__).resolve().parents[1] / "frontend"))
 
@@ -128,6 +129,97 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
+
+    # ---------------- LT05 低铬联防：三表面同码合同 ----------------
+    if method == "GET" and path == "/api/cr-gate/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import cr_gate
+        return json_bytes(cr_gate.board()) + (None, None, None)
+    if method == "GET" and path == "/api/cr-gate/state":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import cr_gate
+        ref = req.query.get("drum_no") or req.query.get("ref") or ""
+        return json_bytes(cr_gate.read_point(ref)) + (None, None, None)
+    if method == "POST" and path == "/api/neuts/penetrate":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import neuts_svc
+        try:
+            item = neuts_svc.post_penetration(body or {}, u["username"])
+        except CrPenError as e:
+            return json_bytes({"error": str(e), "code": e.code}, 400) + (None, None, None)
+        except ValueError as e:
+            return json_bytes({"error": str(e), "code": "BAD_REQUEST"}, 400) + (None, None, None)
+        return json_bytes({"item": item}) + (None, None, None)
+    if method == "GET" and path == "/api/neuts/shadows":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import crpen_ledger
+        include_history = str(req.query.get("include_history") or "") in {"1", "true", "yes"}
+        return json_bytes({
+            "shadows": crpen_ledger.list_shadows(include_history=include_history),
+            "wishes": crpen_ledger.list_wishes(),
+        }) + (None, None, None)
+    if method == "POST" and path.startswith("/api/neuts/shadows/") and (
+        path.endswith("/promote") or path.endswith("/sink")
+    ):
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        parts = path.strip("/").split("/")
+        ref = parts[3] if len(parts) >= 5 else ""
+        from services import crpen_ledger
+        action = "promote" if path.endswith("/promote") else "sink"
+        try:
+            if action == "promote":
+                shadow = crpen_ledger.promote_shadow(ref, u["username"])
+            else:
+                shadow = crpen_ledger.sink_shadow(ref, u["username"])
+        except CrPenError as e:
+            return json_bytes({"error": str(e), "code": e.code}, 400) + (None, None, None)
+        except ValueError as e:
+            return json_bytes({"error": str(e), "code": "BAD_REQUEST"}, 400) + (None, None, None)
+        return json_bytes({"item": {"action": action, "shadow": shadow}}) + (None, None, None)
+    if method == "GET" and path == "/api/dyes/tint-queue":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import dyes_svc
+        return json_bytes(dyes_svc.tint_queue()) + (None, None, None)
+    if method == "GET" and path == "/api/dyes/colorable":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import dyes_svc
+        return json_bytes({"items": dyes_svc.colorable_hides()}) + (None, None, None)
+    if method == "GET" and path == "/api/dries/dry-precheck":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import dries_svc
+        return json_bytes(dries_svc.dry_precheck()) + (None, None, None)
+    if method == "GET" and path == "/api/crpen/reconcile":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import crpen_ledger
+        repair = str(req.query.get("repair") or "") in {"1", "true", "yes"}
+        return json_bytes(crpen_ledger.reconcile(repair=repair)) + (None, None, None)
 
     from services import API_MAP
     for slug, modname in API_MAP.items():

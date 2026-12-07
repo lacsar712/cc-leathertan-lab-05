@@ -91,6 +91,37 @@ def summarize() -> dict[str, Any]:
     return {"title": "干燥定型", "total": len(rows), "by_status": by}
 
 
+def dry_precheck() -> dict[str, Any]:
+    """干燥定型预审：低铬/影子未转正的鼓一律不点亮（与染色灯同码）。"""
+    from services import cr_gate
+    board = cr_gate.board()
+    by_drum = {d["drum_no"]: d for d in board["drums"]}
+    items: list[dict[str, Any]] = []
+    for r in list_items(500):
+        drum_no = str(r.get("drum_no") or "")
+        d = by_drum.get(drum_no)
+        lit = bool(d and d.get("dry_lit"))
+        items.append({
+            "dry_no": r.get("dry_no"),
+            "drum_no": drum_no,
+            "moisture_pct": r.get("moisture_pct"),
+            "status": r.get("status"),
+            "lit": lit,
+            "lamp": "green" if lit else "red",
+            "reason": (d.get("dry_reason") if d else f"鼓号 {drum_no} 无铬指针/正式渗透联查"),
+        })
+    return {
+        "title": "干燥定型·预审灯",
+        "threshold": board["threshold"],
+        "items": items,
+        "summary": {
+            "total": len(items),
+            "lit": sum(1 for x in items if x["lit"]),
+            "dark": sum(1 for x in items if not x["lit"]),
+        },
+    }
+
+
 def page_bundle() -> dict[str, Any]:
     return {
         "service": "dries_svc.py",

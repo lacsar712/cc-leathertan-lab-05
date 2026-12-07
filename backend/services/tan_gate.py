@@ -3,6 +3,7 @@
 from __future__ import annotations
 from typing import Any
 from db import connect
+from services import cr_gate
 
 
 def snapshot(ref: str = "") -> dict[str, Any]:
@@ -27,12 +28,14 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             "detail": ("已有记录" if ok else "尚无记录") + (f" · 引用={ref}" if ref else ""),
         })
     from services.rules import rules_bundle
+    cr_watch = cr_gate.board()
     return {
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
+        "cr_watch": cr_watch,
         "readiness": {
-            "summary_zh": "联读齐套概览（基线占位，功能题再钉门闩）",
+            "summary_zh": "联读齐套概览（LT05 起含铬指针-渗透边低铬联防）",
             "checks": checks,
         },
     }
@@ -44,6 +47,17 @@ def triage() -> dict[str, Any]:
     for c in snap["readiness"]["checks"]:
         if not c["ok"]:
             items.append({"kind": "缺册", "ref": c["title"], "text": c["detail"]})
+    # LT05 当班核对：低铬封账 / 影子在途 / 配色红灯 进入总闸分诊
+    for d in snap.get("cr_watch", {}).get("drums", []):
+        if d.get("low"):
+            items.append({"kind": "低铬封账", "ref": d["drum_no"], "text": d["baffle"]})
+        if d.get("shadow"):
+            items.append({
+                "kind": "乙影子在途", "ref": d["drum_no"],
+                "text": f"凭证 {d['shadow'].get('voucher')}：{d['tint_reason']}",
+            })
+        if d.get("tint_lamp") == "red" and not d.get("low") and d.get("formal_pen") is None:
+            items.append({"kind": "染色候补红", "ref": d["drum_no"], "text": d["tint_reason"]})
     from services.rules import all_rule_entries
     for e in all_rule_entries():
         if e.get("status") in {"草稿", "试硫", "试排", "试压", "试灰", "试酸", "失败"}:

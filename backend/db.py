@@ -107,6 +107,52 @@ CREATE TABLE IF NOT EXISTS audit_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   table_name TEXT, row_id INTEGER, action TEXT, detail TEXT, actor TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS neut_wish(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  wish_no TEXT NOT NULL UNIQUE,
+  drum_no TEXT NOT NULL,
+  neut_no TEXT,
+  retan_pct REAL NOT NULL,
+  voucher TEXT NOT NULL UNIQUE,
+  form TEXT NOT NULL DEFAULT 'B',
+  status TEXT NOT NULL,
+  actor TEXT,
+  note TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS cr_pen_shadow(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shadow_no TEXT NOT NULL UNIQUE,
+  voucher TEXT NOT NULL UNIQUE,
+  wish_id INTEGER,
+  drum_no TEXT NOT NULL,
+  neut_no TEXT,
+  retan_pct REAL NOT NULL,
+  chrome_at_wish REAL,
+  status TEXT NOT NULL,
+  actor TEXT,
+  note TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  promoted_at TEXT,
+  sunk_at TEXT
+);
+CREATE TABLE IF NOT EXISTS cr_pen_edge(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  edge_no TEXT NOT NULL UNIQUE,
+  drum_no TEXT NOT NULL,
+  neut_no TEXT NOT NULL,
+  source TEXT NOT NULL,
+  voucher TEXT,
+  chrome_at_post REAL,
+  actor TEXT,
+  created_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_neutral_retan_drum ON neutral_retan(drum_no);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_cr_pen_edge_drum ON cr_pen_edge(drum_no);
+CREATE INDEX IF NOT EXISTS ix_cr_pen_shadow_drum ON cr_pen_shadow(drum_no);
+CREATE INDEX IF NOT EXISTS ix_neut_wish_drum ON neut_wish(drum_no);
 """
 
 

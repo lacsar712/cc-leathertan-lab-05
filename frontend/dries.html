@@ -17,6 +17,13 @@
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
+      <div class="card-head">
+        <h2>干燥预审 · 低铬渗透未入账则不点亮</h2>
+        <button type="button" id="btn-cr-dry-refresh">刷新预审灯</button>
+      </div>
+      <div id="cr-dry-precheck" class="muted">加载干燥预审…</div>
+    </section>
+    <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
@@ -50,6 +57,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/lt05_cr.js"></script>
   <script src="/static/js/pages/dries.js"></script>
 </body>
 </html>

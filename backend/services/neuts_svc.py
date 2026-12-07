@@ -2,9 +2,17 @@
 """皮革鞣制台 · 中和复鞣（轧染色牢度/硫变仪/层压抽真空/奶酪盐渍/渥堆翻堆/宝石切向/钟表游丝 禁同骨）。"""
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import cr_gate
+from services.crpen_ledger import (
+    LowChromeError,
+    PenetrationConflict,
+    record_formal,
+    record_shadow,
+)
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -33,6 +41,17 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
     data["retan_pct"] = float(data["retan_pct"])
+    # LT05 铬门：铬指针未越线前封住中和落账（通用写口与渗透端点同一口径）。
+    drum_no = str(data.get("drum_no") or "").strip()
+    rp = cr_gate.read_point(drum_no)
+    if not rp.get("found"):
+        raise ValueError(f"转鼓读点不存在: {drum_no}，请先在鞣制转鼓登记铬指针读点")
+    if rp["low"]:
+        raise LowChromeError(
+            f"铬指针 {rp['chrome_pct']}% 仍在门槛 {rp['threshold']:g}% 下，"
+            f"中和落账已封（鼓号 {drum_no}）；低铬开中和须择定形态："
+            "甲=整笔回撤，乙=旁路账册+影子渗透"
+        )
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
@@ -40,17 +59,59 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
     with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO neutral_retan (" + ", ".join(cols) + ") VALUES (" + ph + ")",
-            values,
-        )
-        conn.commit()
+        try:
+            cur = conn.execute(
+                "INSERT INTO neutral_retan (" + ", ".join(cols) + ") VALUES (" + ph + ")",
+                values,
+            )
+            conn.commit()
+        except sqlite3.IntegrityError as exc:
+            # 鼓号唯一索引：两中和工抢同一鼓号时，败方只留冲突不留两行。
+            raise PenetrationConflict(
+                f"鼓号 {drum_no} 已有中和渗透记录（鼓号唯一约束），本次抢单失败"
+            ) from exc
         item_id = int(cur.lastrowid)
     audit("neutral_retan", item_id, "create", "中和复鞣写入", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
     return item
+
+
+def post_penetration(payload: dict[str, Any], actor: str) -> dict[str, Any]:
+    """LT05 中和渗透落账统一入口：低铬开中和必须择定工程形态。
+
+    form='A'（甲）：缺铬同事务整笔回撤，正式行/边/旁路/审计皆不动；
+    form='B'（乙）：心愿写旁路账册 neut_wish + 凭证物化影子条 cr_pen_shadow，
+                    主中和表不改，越线后由 crpen_ledger.reconcile 对账转正。
+    """
+    data = dict(payload or {})
+    form = str(data.get("form") or data.get("mode") or "").strip().upper()
+    if form not in ("A", "B"):
+        raise ValueError(
+            "低铬开中和须择定工程形态：form='A' 甲·缺铬整笔回撤；"
+            "form='B' 乙·旁路账册+凭证影子渗透"
+        )
+    neut_no = str(data.get("neut_no") or "").strip()
+    drum_no = str(data.get("drum_no") or "").strip()
+    if not neut_no:
+        raise ValueError("neut_no不能为空")
+    if not drum_no:
+        raise ValueError("drum_no不能为空")
+    if data.get("retan_pct") in (None, ""):
+        raise ValueError("retan_pct不能为空")
+    retan_pct = float(data["retan_pct"])
+    note = str(data.get("note") or "")
+    actor_name = actor or data.get("actor") or "system"
+    if form == "A":
+        return record_formal(
+            neut_no=neut_no, drum_no=drum_no, retan_pct=retan_pct,
+            actor=actor_name, note=note or "甲形态正式渗透", source="direct",
+        )
+    return record_shadow(
+        neut_no=neut_no, drum_no=drum_no, retan_pct=retan_pct,
+        actor=actor_name, note=note or "乙形态中和心愿",
+    )
 
 
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:

@@ -91,6 +91,67 @@ def summarize() -> dict[str, Any]:
     return {"title": "染色加脂", "total": len(rows), "by_status": by}
 
 
+def colorable_hides() -> list[dict[str, Any]]:
+    """染色可配色皮集合的唯一读口径：铬指针越线 且 有正式渗透边。
+
+    乙方案影子条/旁路心愿、低铬鼓、孤儿边一律不得进入；
+    禁止低铬皮借正式渗透读引用。
+    """
+    from services import crpen_ledger
+    return crpen_ledger.colorable_hides()
+
+
+def tint_queue() -> dict[str, Any]:
+    """染色等候队列 + 配色灯：每条候补按 cr_gate 统一看板合同亮红/绿灯。
+
+    假绿防线：灯色不看 dye_fatliquor 自身状态，只看铬指针与正式渗透边；
+    未越线的乙影子只可能亮红。
+    """
+    from services import cr_gate
+    board = cr_gate.board()
+    by_drum = {d["drum_no"]: d for d in board["drums"]}
+    rows = list_items(500)
+    queue: list[dict[str, Any]] = []
+    for r in rows:
+        drum_no = str(r.get("drum_no") or "")
+        d = by_drum.get(drum_no)
+        if d is None:
+            lamp, ready, reason = "red", False, f"鼓号 {drum_no} 无铬读点/渗透联查记录"
+            cr = None
+        else:
+            lamp = d["tint_lamp"]
+            ready = lamp == "green"
+            reason = d["tint_reason"]
+            cr = {k: d.get(k) for k in (
+                "chrome_pct", "threshold", "low", "cr_state", "baffle",
+                "formal_pen", "shadow",
+            )}
+        queue.append({
+            "dye_no": r.get("dye_no"),
+            "drum_no": drum_no,
+            "fat_pct": r.get("fat_pct"),
+            "status": r.get("status"),
+            "note": r.get("note") or "",
+            "actor": r.get("actor") or "",
+            "lamp": lamp,
+            "ready": ready,
+            "reason": reason,
+            "cr": cr,
+        })
+    return {
+        "title": "染色候补队列·配色灯闸",
+        "threshold": board["threshold"],
+        "colorable": colorable_hides(),
+        "queue": queue,
+        "summary": {
+            "queue_total": len(queue),
+            "green": sum(1 for q in queue if q["lamp"] == "green"),
+            "red": sum(1 for q in queue if q["lamp"] == "red"),
+            "colorable_total": len(colorable_hides()),
+        },
+    }
+
+
 def page_bundle() -> dict[str, Any]:
     return {
         "service": "dyes_svc.py",

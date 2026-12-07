@@ -17,18 +17,32 @@
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head">
+        <h2>中和渗透账 · 低铬标记 / 影子轨 / 鼓号唯一</h2>
+        <div class="row">
+          <button type="button" id="btn-cr-reconcile">跨表对账（越线影子转正）</button>
+          <button type="button" id="btn-cr-refresh">刷新账册</button>
+        </div>
+      </div>
+      <div id="cr-pen-ledger" class="muted">加载中和渗透账…</div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>在仓数据（渗透主表 neutral_retan）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
-      <h2>本工序写入</h2>
+      <h2>本工序写入 · 低铬须择定工程形态</h2>
       <form id="action-form" class="grid-form" data-write-only>
         <label>neut_no<input name="neut_no" type="text" required /></label>
-        <label>drum_no<input name="drum_no" type="text" required /></label>
-        <label>retan_pct<input name="retan_pct" type="number" required /></label>
-        <label>status<input name="status" type="text" required /></label>
+        <label>drum_no<input name="drum_no" type="text" required placeholder="如 DRUM-06" /></label>
+        <label>retan_pct<input name="retan_pct" type="number" step="0.1" required /></label>
+        <label>工程形态<select name="form" required>
+          <option value="A">A · 甲：缺铬整笔回撤（硬封）</option>
+          <option value="B">B · 乙：旁路账册 + 影子渗透</option>
+        </select></label>
+        <label>status<input name="status" type="text" required value="进行中" /></label>
         <label>note<input name="note" type="text" /></label>
-        <button type="submit" data-write-only>提交写入</button>
+        <button type="submit" data-write-only>提交渗透落账</button>
       </form>
     </section>
     <section class="card">
@@ -50,6 +64,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/lt05_cr.js"></script>
   <script src="/static/js/pages/neuts.js"></script>
 </body>
 </html>
